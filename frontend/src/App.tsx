@@ -22,6 +22,7 @@ type Report = {
   largestFiles: FileReport[];
 };
 
+export default function App() {
   const [zipFile, setZipFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>("");
@@ -50,7 +51,7 @@ type Report = {
       const form = new FormData();
       form.append("project", zipFile);
 
-      const apiUrl = process.env.REACT_APP_API_URL || "http://localhost:3001/analyze";
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3001/analyze";
       const res = await fetch(apiUrl, {
         method: "POST",
         body: form,
