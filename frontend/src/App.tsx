@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import "./App.css";
+import Table from "./Table";
 
 type FileReport = {
   file: string;
@@ -21,12 +22,17 @@ type Report = {
   largestFiles: FileReport[];
 };
 
-export default function App() {
   const [zipFile, setZipFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>("");
   const [report, setReport] = useState<Report | null>(null);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    return (localStorage.getItem("theme") as "light" | "dark") || "light";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   const canAnalyze = useMemo(() => !!zipFile && !loading, [zipFile, loading]);
 
@@ -38,10 +44,14 @@ export default function App() {
     setReport(null);
 
     try {
+      if (zipFile.size > 10 * 1024 * 1024) {
+        throw new Error("File too large (max 10MB)");
+      }
       const form = new FormData();
       form.append("project", zipFile);
 
-      const res = await fetch("http://localhost:3001/analyze", {
+      const apiUrl = process.env.REACT_APP_API_URL || "http://localhost:3001/analyze";
+      const res = await fetch(apiUrl, {
         method: "POST",
         body: form,
       });
@@ -54,7 +64,7 @@ export default function App() {
       const data = await res.json();
       setReport(data.report as Report);
     } catch (e: any) {
-      setError(e?.message ?? "Something went wrong");
+      setError(e?.message ?? "Something went wrong. Please try again or check the server.");
     } finally {
       setLoading(false);
     }
@@ -90,16 +100,24 @@ export default function App() {
         <section className="card">
           <div className="row">
             <div className="fileRow">
+              <label htmlFor="zip-upload" className="visually-hidden">Upload zip file</label>
               <input
+                id="zip-upload"
                 type="file"
                 accept=".zip"
                 onChange={(e) => setZipFile(e.target.files?.[0] ?? null)}
+                disabled={loading}
+                aria-label="Upload zip file"
               />
               {zipFile && <span className="small">{zipFile.name}</span>}
             </div>
 
-            <button disabled={!canAnalyze} onClick={analyze}>
-              {loading ? "Analyzing…" : "Analyze"}
+            <button disabled={!canAnalyze} onClick={analyze} aria-busy={loading}>
+              {loading ? (
+                <span className="spinner" aria-label="Loading" />
+              ) : (
+                "Analyze"
+              )}
             </button>
           </div>
 
@@ -109,7 +127,7 @@ export default function App() {
             </div>
           )}
 
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
         </section>
 
         {report && (
@@ -165,31 +183,4 @@ export default function App() {
   );
 }
 
-function Table({ rows }: { rows: FileReport[] }) {
-  return (
-    <div className="tableWrap">
-      <table>
-        <thead>
-          <tr>
-            <th>File</th>
-            <th>Lines</th>
-            <th>Fns</th>
-            <th>Branches</th>
-            <th>Score</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.file}>
-              <td className="file">{r.file}</td>
-              <td>{r.lines}</td>
-              <td>{r.functions}</td>
-              <td>{r.branches}</td>
-              <td>{r.complexityScore}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+// Table component moved to its own file
